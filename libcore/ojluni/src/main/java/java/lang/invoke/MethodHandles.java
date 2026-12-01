@@ -679,7 +679,18 @@ public class MethodHandles {
             // Android-changed: The bootstrap classloader isn't null.
             if (allowedModes == ALL_MODES &&
                     lookupClass.getClassLoader() == Object.class.getClassLoader()) {
-                if (name.startsWith("java.") ||
+                if ((name.startsWith("java.")
+                            && !name.startsWith("java.io.ObjectStreamClass")
+                            && !name.startsWith("java.util.concurrent.")
+                            && !name.equals("java.lang.Daemons$FinalizerWatchdogDaemon")
+                            && !name.equals("java.lang.runtime.ObjectMethods")
+                            && !name.equals("java.lang.Thread")
+                            && !name.equals("java.lang.ThreadBuilders$BaseThreadFactory")
+                            && !name.equals("java.util.HashMap")
+                            && !name.equals("java.util.HashSet")
+                            && !name.equals("java.util.WeakHashMap")
+                            && !name.equals("java.lang.runtime.SwitchBootstraps")
+                            && !name.startsWith("java.util.stream.")) ||
                         (name.startsWith("sun.")
                                 && !name.startsWith("sun.invoke.")
                                 && !name.equals("sun.reflect.ReflectionFactory"))) {
