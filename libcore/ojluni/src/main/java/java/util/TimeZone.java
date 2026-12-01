@@ -45,10 +45,13 @@ import java.io.File;
 import java.io.IOException;
 import java.io.Serializable;
 import java.time.ZoneId;
+import java.util.Arrays;
+import java.util.Comparator;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import libcore.io.IoUtils;
-import libcore.util.ZoneInfoDB;
 
 /**
  * <code>TimeZone</code> represents a time zone offset, and also figures out daylight
@@ -557,6 +560,7 @@ abstract public class TimeZone implements Serializable, Cloneable {
      * cannot be understood.
      */
     // Android-changed: param s/ID/id; use ZoneInfoDB instead of ZoneInfo class.
+    // ATL-changed: get timezones from ICU instead of /system/usr/share/zoneinfo/tzdata.
     public static synchronized TimeZone getTimeZone(String id) {
         if (id == null) {
             throw new NullPointerException("id == null");
@@ -572,12 +576,8 @@ abstract public class TimeZone implements Serializable, Cloneable {
             }
         }
 
-        // In the database?
-        TimeZone zone = null;
-        try {
-            zone = ZoneInfoDB.getInstance().makeTimeZone(id);
-        } catch (IOException ignored) {
-        }
+        // In the bundled ICU zone rules?
+        TimeZone zone = IcuTimeZone.forId(id);
 
         // Custom time zone?
         if (zone == null && id.length() > 3 && id.startsWith("GMT")) {
@@ -665,7 +665,7 @@ abstract public class TimeZone implements Serializable, Cloneable {
      * @see #getRawOffset()
      */
     public static synchronized String[] getAvailableIDs(int rawOffset) {
-        return ZoneInfoDB.getInstance().getAvailableIDs(rawOffset);
+        return android.icu.util.TimeZone.getAvailableIDs(rawOffset);
     }
 
     /**
@@ -673,7 +673,7 @@ abstract public class TimeZone implements Serializable, Cloneable {
      * @return an array of IDs.
      */
     public static synchronized String[] getAvailableIDs() {
-        return ZoneInfoDB.getInstance().getAvailableIDs();
+        return android.icu.util.TimeZone.getAvailableIDs();
     }
 
     /**

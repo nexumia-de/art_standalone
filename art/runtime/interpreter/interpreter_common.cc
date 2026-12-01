@@ -1142,25 +1142,8 @@ static bool PackCollectorArrayForBootstrapMethod(Thread* self,
 
   ObjPtr<mirror::ObjectArray<mirror::Class>> class_roots = class_linker->GetClassRoots();
   ObjPtr<mirror::Class> component_type = array_type->GetComponentType();
-  if (component_type == GetClassRoot(ClassRoot::kPrimitiveInt, class_roots)) {
-    COLLECT_PRIMITIVE_ARRAY(I, Int);
-  } else if (component_type == GetClassRoot(ClassRoot::kPrimitiveLong, class_roots)) {
-    COLLECT_PRIMITIVE_ARRAY(J, Long);
-  } else if (component_type == GetClassRoot(ClassRoot::kPrimitiveFloat, class_roots)) {
-    COLLECT_PRIMITIVE_ARRAY(F, Float);
-  } else if (component_type == GetClassRoot(ClassRoot::kPrimitiveDouble, class_roots)) {
-    COLLECT_PRIMITIVE_ARRAY(D, Double);
-  } else if (component_type == GetClassRoot<mirror::MethodType>()) {
-    COLLECT_REFERENCE_ARRAY(mirror::MethodType, MethodType);
-  } else if (component_type == GetClassRoot<mirror::MethodHandle>()) {
-    COLLECT_REFERENCE_ARRAY(mirror::MethodHandle, MethodHandle);
-  } else if (component_type == GetClassRoot<mirror::String>(class_roots)) {
-    COLLECT_REFERENCE_ARRAY(mirror::String, String);
-  } else if (component_type == GetClassRoot<mirror::Class>()) {
-    COLLECT_REFERENCE_ARRAY(mirror::Class, Type);
-  } else if (component_type->IsObjectClass()) {
-    // Object... takes mixed arguments, as for LambdaMetafactory.altMetafactory;
-    // scalar ones are boxed.
+  if (component_type->IsObjectClass()) {
+    // Mixed argument types, as passed to LambdaMetafactory.altMetafactory: box primitives.
     Handle<mirror::ObjectArray<mirror::Object>> array =
         hs.NewHandle(mirror::ObjectArray<mirror::Object>::Alloc(self, array_type, array_length));
     if (array.IsNull()) {
@@ -1190,8 +1173,7 @@ static bool PackCollectorArrayForBootstrapMethod(Thread* self,
           o = decoded_value.GetL();
           break;
       }
-      if (UNLIKELY(o.IsNull())) {
-        DCHECK(self->IsExceptionPending());
+      if (o == nullptr && self->IsExceptionPending()) {
         return false;
       }
       if (Runtime::Current()->IsActiveTransaction()) {
@@ -1202,6 +1184,22 @@ static bool PackCollectorArrayForBootstrapMethod(Thread* self,
     }
     setter->SetReference(array.Get());
     return true;
+  } else if (component_type == GetClassRoot(ClassRoot::kPrimitiveInt, class_roots)) {
+    COLLECT_PRIMITIVE_ARRAY(I, Int);
+  } else if (component_type == GetClassRoot(ClassRoot::kPrimitiveLong, class_roots)) {
+    COLLECT_PRIMITIVE_ARRAY(J, Long);
+  } else if (component_type == GetClassRoot(ClassRoot::kPrimitiveFloat, class_roots)) {
+    COLLECT_PRIMITIVE_ARRAY(F, Float);
+  } else if (component_type == GetClassRoot(ClassRoot::kPrimitiveDouble, class_roots)) {
+    COLLECT_PRIMITIVE_ARRAY(D, Double);
+  } else if (component_type == GetClassRoot<mirror::MethodType>()) {
+    COLLECT_REFERENCE_ARRAY(mirror::MethodType, MethodType);
+  } else if (component_type == GetClassRoot<mirror::MethodHandle>()) {
+    COLLECT_REFERENCE_ARRAY(mirror::MethodHandle, MethodHandle);
+  } else if (component_type == GetClassRoot<mirror::String>(class_roots)) {
+    COLLECT_REFERENCE_ARRAY(mirror::String, String);
+  } else if (component_type == GetClassRoot<mirror::Class>()) {
+    COLLECT_REFERENCE_ARRAY(mirror::Class, Type);
   } else {
     UNREACHABLE();
   }
@@ -1334,7 +1332,7 @@ static ObjPtr<mirror::CallSite> InvokeBootstrapMethod(Thread* self,
       return nullptr;
     }
     // Check all the arguments to be collected match the collector array component type.
-    // An Object array takes any of them, boxing the scalar ones.
+    // An Object[] collects anything, boxing primitives (LambdaMetafactory.altMetafactory).
     for (int i = number_of_bsm_parameters - 1; i < call_site_type->GetNumberOfPTypes(); ++i) {
       if (call_site_type->GetPTypes()->Get(i) != collector_array_class->GetComponentType() &&
           !collector_array_class->GetComponentType()->IsObjectClass()) {
