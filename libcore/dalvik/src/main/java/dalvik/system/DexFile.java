@@ -360,11 +360,21 @@ public final class DexFile {
     }
 
     private static Object openInMemoryDexFile(ByteBuffer buf) throws IOException {
+        // The runtime only has openInMemoryDexFilesNative (createCookieWith* are gone from ART),
+        // so InMemoryDexClassLoader failed with UnsatisfiedLinkError.
+        ByteBuffer[] bufs = new ByteBuffer[] { buf };
+        byte[][] arrays = new byte[1][];
+        int[] starts = new int[1];
+        int[] ends = new int[1];
         if (buf.isDirect()) {
-            return createCookieWithDirectBuffer(buf, buf.position(), buf.limit());
+            starts[0] = buf.position();
+            ends[0] = buf.limit();
         } else {
-            return createCookieWithArray(buf.array(), buf.position(), buf.limit());
+            arrays[0] = buf.array();
+            starts[0] = buf.arrayOffset() + buf.position();
+            ends[0] = buf.arrayOffset() + buf.limit();
         }
+        return openInMemoryDexFilesNative(bufs, arrays, starts, ends, null, null);
     }
 
     private static native Object openInMemoryDexFilesNative(ByteBuffer[] bufs, byte[][] arrays,
@@ -376,8 +386,6 @@ public final class DexFile {
     /*package*/ static native String getClassLoaderContext(ClassLoader classLoader,
             DexPathList.Element[] elements);
 
-    private static native Object createCookieWithDirectBuffer(ByteBuffer buf, int start, int end);
-    private static native Object createCookieWithArray(byte[] buf, int start, int end);
 
     /*
      * Returns true if the dex file is backed by a valid oat file.
