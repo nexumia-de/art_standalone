@@ -2203,7 +2203,17 @@ void Thread::ThreadExitCallback(void* arg) {
 #endif
     self->tls32_.thread_exit_check_count = 1;
   } else {
+#ifdef ART_TARGET_ANDROID
     LOG(FATAL) << "Native thread exited without calling DetachCurrentThread: " << *self;
+#else
+    // On Android the self pointer above goes to a TLS slot that bionic does not clear, so this
+    // callback runs only once and a thread that never detaches exits attached (in kNative, so it
+    // does not hold up suspension). glibc instead calls key destructors again, up to
+    // PTHREAD_DESTRUCTOR_ITERATIONS rounds, while the value is set. Behave like Android: keep
+    // Thread::Current() valid for the remaining destructors instead of aborting. React Native's
+    // fbjni attaches the thread from a destructor at thread exit (Discord).
+    pthread_setspecific(Thread::pthread_key_self_, self);
+#endif
   }
 }
 
