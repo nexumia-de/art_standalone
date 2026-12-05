@@ -939,6 +939,20 @@ bool Thread::Init(ThreadList* thread_list, JavaVMExt* java_vm, JNIEnvExt* jni_en
   CHECK_PTHREAD_CALL(pthread_setspecific, (Thread::pthread_key_self_, this), "attach self");
 #endif
   DCHECK_EQ(Thread::Current(), this);
+#if !defined(ART_TARGET_ANDROID) && defined(__aarch64__) && defined(__GLIBC__)
+  // Android apps' native code may read bionic's TLS_SLOT_THREAD_ID (tp + 8) and dereference it
+  // (Netflix's libccd9.so reads the first word of pthread_internal_t). On glibc this word is
+  // tcbhead_t.private, which glibc does not use and leaves null: point it at a zeroed block, so the
+  // read sees a thread without list neighbours instead of crashing.
+  {
+    static const uint64_t zero_pthread_internal[128] = {};
+    void** tp;
+    __asm__("mrs %0, tpidr_el0" : "=r"(tp));
+    if (tp[1] == nullptr) {
+      tp[1] = const_cast<uint64_t*>(zero_pthread_internal);
+    }
+  }
+#endif
 
   tls32_.thin_lock_thread_id = thread_list->AllocThreadId(this);
 
