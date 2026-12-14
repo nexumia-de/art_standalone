@@ -251,6 +251,13 @@ class ElfCompilationUnitWriter {
                                           local_infos.push_back(entry);
                                         })) {
         for (const DexFile::LocalInfo& var : local_infos) {
+          // A local without a type (DBG_START_LOCAL without a type index, or a
+          // DBG_RESTART_LOCAL of a register that was never started, as some dexers and
+          // obfuscators write) has no descriptor_: it cannot be described, skip it.
+          // Dereferencing it crashed dex2oat on one of Duolingo's dex files.
+          if (var.descriptor_ == nullptr) {
+            continue;
+          }
           if (var.reg_ < accessor.RegistersSize() - accessor.InsSize()) {
             info_.StartTag(DW_TAG_variable);
             WriteName(var.name_);
