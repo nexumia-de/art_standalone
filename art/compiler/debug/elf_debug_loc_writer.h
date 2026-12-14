@@ -149,8 +149,12 @@ static std::vector<VariableLocation> GetVariableLocations(
     DexRegisterMap dex_register_map = dex_register_maps[stack_map_index];
     DCHECK(!dex_register_map.empty());
     CodeItemDataAccessor accessor(*method_info->dex_file, method_info->code_item);
-    reg_lo = dex_register_map[vreg];
-    if (is64bitValue) {
+    // Malformed local variable info can name a register past the end of the map (a
+    // 64-bit value in the last register): its location is unknown then.
+    if (vreg < dex_register_map.size()) {
+      reg_lo = dex_register_map[vreg];
+    }
+    if (is64bitValue && vreg + 1u < dex_register_map.size()) {
       reg_hi = dex_register_map[vreg + 1];
     }
 
