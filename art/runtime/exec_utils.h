@@ -27,7 +27,9 @@ namespace art {
 // of the runtime (Runtime::Current()) was started.  If no instance of the runtime was started, it
 // will use the current environment settings.
 bool Exec(std::vector<std::string>& arg_vector, std::string* error_msg);
-int ExecAndReturnCode(std::vector<std::string>& arg_vector, std::string* error_msg);
+// term_signal, if given, is set to the signal that ended the command, or 0.
+int ExecAndReturnCode(std::vector<std::string>& arg_vector, std::string* error_msg,
+                      int* term_signal = nullptr);
 
 }  // namespace art
 
