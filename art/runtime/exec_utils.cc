@@ -31,7 +31,11 @@ namespace art {
 
 using android::base::StringPrintf;
 
-int ExecAndReturnCode(std::vector<std::string>& arg_vector, std::string* error_msg) {
+int ExecAndReturnCode(std::vector<std::string>& arg_vector, std::string* error_msg,
+                      int* term_signal) {
+  if (term_signal != nullptr) {
+    *term_signal = 0;
+  }
   const std::string command_line(android::base::Join(arg_vector, ' '));
   CHECK_GE(arg_vector.size(), 1U) << command_line;
 
@@ -83,6 +87,9 @@ int ExecAndReturnCode(std::vector<std::string>& arg_vector, std::string* error_m
     }
     if (WIFEXITED(status)) {
       return WEXITSTATUS(status);
+    }
+    if (WIFSIGNALED(status) && term_signal != nullptr) {
+      *term_signal = WTERMSIG(status);
     }
     return -1;
   }

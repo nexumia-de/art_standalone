@@ -18,6 +18,9 @@
 
 #include <sstream>
 
+#include <fcntl.h>
+#include <signal.h>
+#include <sys/file.h>
 #include <sys/stat.h>
 #include <unistd.h>
 #include "zlib.h"
@@ -206,6 +209,12 @@ bool OatFileAssistant::IsUpToDate() {
   return GetBestInfo().Status() == kOatUpToDate;
 }
 
+// dex2oat ended by a signal that comes from outside (shutdown, a stopped job, the OOM killer)
+static bool Interrupted(int term_signal) {
+  return term_signal == SIGKILL || term_signal == SIGTERM || term_signal == SIGINT ||
+         term_signal == SIGHUP;
+}
+
 std::unique_ptr<OatFile> OatFileAssistant::GetBestOatFile(const ClassLoaderContext* context) {
   // framework-res.apk contains no dex files.
   bool is_framework_res = dex_location_.compare(dex_location_.size() - (sizeof("framework-res.apk")-1), sizeof("framework-res.apk")-1, "framework-res.apk") == 0;
@@ -213,7 +222,36 @@ std::unique_ptr<OatFile> OatFileAssistant::GetBestOatFile(const ClassLoaderConte
   // dex2oat only fails with "No dex files"; it is started for nothing at every app start.
   const std::vector<uint32_t>* checksums = GetRequiredDexChecksums();
   bool has_dex = checksums != nullptr && has_original_dex_files_;
-  if (!IsUpToDate() && !is_framework_res && has_dex && GetBestInfo().Filename() != nullptr) {
+  if (is_framework_res || !has_dex || GetBestInfo().Filename() == nullptr) {
+    return GetBestInfo().ReleaseFileForUse();
+  }
+
+  // One dex2oat per oat file. ATL compiles apps in the background after an engine update or an
+  // install (android-translation-layer --compile-only); an app started meanwhile runs its dex
+  // file without compiled code instead of compiling it a second time, and uses the oat file at
+  // its next start. The oat file is not even opened then: dex2oat is writing it. The lock is a
+  // file lock, so it ends with the process that holds it (and with its dex2oat, which inherits
+  // it), also when the phone is switched off during the compile.
+  std::string lock_file = *GetBestInfo().Filename() + ".lock";
+  int lock_fd = TEMP_FAILURE_RETRY(open(lock_file.c_str(), O_CREAT | O_RDWR | O_CLOEXEC, 0600));
+  if (lock_fd < 0) {
+    PLOG(WARNING) << "Could not open " << lock_file << ", going on without it";
+  } else if (TEMP_FAILURE_RETRY(flock(lock_fd, LOCK_EX | LOCK_NB)) != 0) {
+    LOG(INFO) << "Not compiling " << dex_location_ << ": another process compiles it ("
+              << lock_file << "), using the dex file without compiled code";
+    close(lock_fd);
+    return std::unique_ptr<OatFile>();
+  }
+  struct CloseLock {
+    int fd;
+    ~CloseLock() {
+      if (fd >= 0) {
+        close(fd);
+      }
+    }
+  } close_lock{lock_fd};
+
+  if (!IsUpToDate()) {
     // A dex file dex2oat failed on (it aborted on one of Duolingo's) would be compiled again,
     // with a crash and a core dump, at every start of the app. Remember the failure for these
     // dex checksums and this dex2oat; a changed dex file or compiler tries again.
@@ -256,6 +294,12 @@ std::unique_ptr<OatFile> OatFileAssistant::GetBestOatFile(const ClassLoaderConte
 
     arg_vector.push_back(std::string("--boot-image=") + Runtime::Current()->GetImageLocation());
 
+    // -Xcompiler-option, as AOSP's runtime passes them to dex2oat: ATL's background compile
+    // asks for fewer threads
+    for (const std::string& option : Runtime::Current()->GetCompilerOptions()) {
+      arg_vector.push_back(option);
+    }
+
     // Without it the oat file has no context, the runtime then looks for classes that
     // an earlier dex file of the class loader defines too, and on the first one it drops
     // the compiled code (ATL puts a jar that replaces some library classes before the app).
@@ -264,24 +308,39 @@ std::unique_ptr<OatFile> OatFileAssistant::GetBestOatFile(const ClassLoaderConte
                            context->EncodeContextForDex2oat(/*base_dir=*/ ""));
     }
 
+    // dex2oat inherits the lock: it stays held if this process ends before dex2oat does
+    if (lock_fd >= 0) {
+      fcntl(lock_fd, F_SETFD, 0);
+    }
     std::string command_line(android::base::Join(arg_vector, ' '));
     LOG(INFO) << "Compiling dex file: " << command_line;
     std::string error_msg;
-    bool compiled = Exec(arg_vector, &error_msg);
-    if (!compiled) {
+    int term_signal = 0;
+    bool compiled = ExecAndReturnCode(arg_vector, &error_msg, &term_signal) == 0;
+    if (!compiled && !Interrupted(term_signal)) {
       LOG(WARNING) << "Failed to compile dex file " << dex_location_ << ": " << error_msg;
       // Only verifying needs none of the optimizing compiler that failed, and still saves the
       // verification at every start.
       arg_vector.push_back("--compiler-filter=verify");
       LOG(INFO) << "Verifying dex file only: " << android::base::Join(arg_vector, ' ');
-      compiled = Exec(arg_vector, &error_msg);
-      if (!compiled) {
+      compiled = ExecAndReturnCode(arg_vector, &error_msg, &term_signal) == 0;
+      if (!compiled && !Interrupted(term_signal)) {
         LOG(WARNING) << "Failed to verify dex file " << dex_location_ << ": " << error_msg;
       }
+    }
+    if (lock_fd >= 0) {
+      fcntl(lock_fd, F_SETFD, FD_CLOEXEC);
     }
     if (compiled) {
       unlink(failure_file.c_str());
       GetBestInfo().Reset();
+    } else if (Interrupted(term_signal)) {
+      // stopped from outside (shutdown, the background job stopped, out of memory): not a
+      // failure of dex2oat on this dex file, the next start or the background job tries again.
+      // The oat file may be half written: do not open it.
+      LOG(WARNING) << "dex2oat was stopped by signal " << term_signal << " while compiling "
+                   << dex_location_;
+      return std::unique_ptr<OatFile>();
     } else if (!android::base::WriteStringToFile(failure_key, failure_file)) {
       PLOG(WARNING) << "Could not write " << failure_file;
     }
