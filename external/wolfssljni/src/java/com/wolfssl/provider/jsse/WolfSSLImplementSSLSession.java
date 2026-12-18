@@ -560,6 +560,35 @@ public class WolfSSLImplementSSLSession implements SSLSession {
         ssl.setSession(this.sesPtr);
     }
 
+    /**
+     * Resume this cached session on a new connection: a copy of it for that
+     * connection only. Connections to the same host and port at once (OkHttp
+     * tries IPv6 and IPv4 in parallel) shared one object, resume() pointed it
+     * at the newest connection, and once that one closed every other
+     * connection read its certificates, protocol and cipher from a freed
+     * native object ("Object has been freed"; Aurora Store's certificate
+     * pinning then saw an empty chain). Upstream takes the session out of
+     * its table on resumption for the same reason.
+     *
+     * @param in WolfSSLSession of the new connection
+     * @return the session object for that connection
+     */
+    protected synchronized WolfSSLImplementSSLSession resumeCopy(
+            WolfSSLSession in) {
+        WolfSSLImplementSSLSession c =
+            new WolfSSLImplementSSLSession(in, port, host, authStore);
+        c.valid = valid;
+        c.fromTable = fromTable;
+        c.side = side;
+        c.ctx = ctx;
+        c.creation = creation;
+        c.pseudoSessionID = pseudoSessionID;
+        c.sesPtr = sesPtr;
+        c.peerCertificates = peerCertificates;
+        c.resume(in);
+        return c;
+    }
+
 
     /**
      * Should be called on shutdown to save the session pointer
