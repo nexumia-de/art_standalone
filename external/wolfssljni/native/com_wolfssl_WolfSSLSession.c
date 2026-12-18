@@ -21,6 +21,7 @@
 
 #include <stdio.h>
 #include <stdint.h>
+#include <string.h>
 #include <sys/time.h>
 
 #include <arpa/inet.h>
@@ -1600,6 +1601,30 @@ JNIEXPORT jint JNICALL Java_com_wolfssl_WolfSSLSession_sessionReused
     return wolfSSL_session_reused(ssl);
 }
 
+#ifdef KEEP_PEER_CERT
+/* whether the session's peer chain starts with the leaf certificate: wolfSSL leaves out any
+ * certificate larger than its chain buffer (MAX_X509_SIZE), often the leaf with many names */
+static int peerChainHasLeaf(WOLFSSL* ssl, WOLFSSL_X509_CHAIN* chain)
+{
+    WOLFSSL_X509* leaf = wolfSSL_get_peer_certificate(ssl);
+    const unsigned char* leafDer;
+    unsigned char* first;
+    int leafSz = 0;
+    int firstSz;
+
+    if (chain == NULL || wolfSSL_get_chain_count(chain) <= 0)
+        return 0;
+    if (leaf == NULL)
+        return 1;
+    leafDer = wolfSSL_X509_get_der(leaf, &leafSz);
+    first = wolfSSL_get_chain_cert(chain, 0);
+    firstSz = wolfSSL_get_chain_length(chain, 0);
+    if (leafDer == NULL || first == NULL)
+        return 1;
+    return leafSz == firstSz && memcmp(leafDer, first, (size_t)leafSz) == 0;
+}
+#endif
+
 JNIEXPORT jint JNICALL Java_com_wolfssl_WolfSSLSession_getPeerCertificateNum
   (JNIEnv* jenv, jobject jcl, jlong sslPtr)
 {
@@ -1613,9 +1638,10 @@ JNIEXPORT jint JNICALL Java_com_wolfssl_WolfSSLSession_getPeerCertificateNum
     }
     WOLFSSL_X509_CHAIN* chain = wolfSSL_get_peer_chain(ssl);
     jint count = wolfSSL_get_chain_count(chain);
-    if (count == 0 && wolfSSL_get_peer_certificate(ssl)) {
-        // WolfSSL was likely build without `--enable-sessioncerts`, but we always have the leaf certificate
-        count = 1;
+    if (wolfSSL_get_peer_certificate(ssl) && !peerChainHasLeaf(ssl, chain)) {
+        // the chain lacks the leaf (built without `--enable-sessioncerts`, or the leaf did not fit
+        // into the chain's buffer), which we always have: it comes first, then the whole chain
+        count += 1;
     }
     return count;
 #else
@@ -1638,10 +1664,14 @@ JNIEXPORT jlong JNICALL Java_com_wolfssl_WolfSSLSession_getPeerCertificate
     if (ssl == NULL) {
         return (jlong)0;
     }
+    WOLFSSL_X509_CHAIN* chain = wolfSSL_get_peer_chain(ssl);
     if (index == 0) {  // the leaf certificate can be too large to fit in WOLFSSL_X509_CHAIN in some cases, so get it separately
         x509 = wolfSSL_get_peer_certificate(ssl);
+    } else if (!peerChainHasLeaf(ssl, chain)) {
+        // the chain starts with the leaf's issuer: index 1 is chain entry 0. Replacing
+        // entry 0 by the leaf lost the issuer (Google's WR2 behind *.google.com)
+        x509 = wolfSSL_get_chain_X509(chain, index - 1);
     } else {
-        WOLFSSL_X509_CHAIN* chain = wolfSSL_get_peer_chain(ssl);
         x509 = wolfSSL_get_chain_X509(chain, index);
     }
 

@@ -321,7 +321,11 @@ public class WolfSSLAuthStore {
         else {
             WolfSSLDebug.log(getClass(), WolfSSLDebug.INFO,
                     "session found in cache, trying to resume");
-            ses.resume(ssl);
+            ses = ses.resumeCopy(ssl);
+            /* the next resumption starts from this connection's session */
+            synchronized (storeLock) {
+                store.put(toHash.hashCode(), ses);
+            }
         }
         return ses;
     }
