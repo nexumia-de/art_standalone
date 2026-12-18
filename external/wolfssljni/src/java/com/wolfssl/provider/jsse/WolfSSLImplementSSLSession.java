@@ -321,10 +321,11 @@ public class WolfSSLImplementSSLSession implements SSLSession {
         try {
             numCerts = this.ssl.getPeerCertificateNum();
         } catch (IllegalStateException | WolfSSLJNIException ex) {
-            Logger.getLogger(
-                    WolfSSLImplementSSLSession.class.getName()).log(
-                        Level.SEVERE, null, ex);
-            return null;
+            /* the connection this session points at was closed and its
+             * native object freed (another connection to the same host);
+             * never return null, callers such as OkHttp's certificate
+             * pinner then see an empty chain, upstream throws */
+            return peerCertificatesOrThrow(ex);
         }
         /* if no peer cert, throw SSLPeerUnverifiedException */
         if (numCerts == 0) {
@@ -339,10 +340,7 @@ public class WolfSSLImplementSSLSession implements SSLSession {
             try {
                 x509 = this.ssl.getPeerCertificate(i);
             } catch (IllegalStateException | WolfSSLJNIException ex) {
-                Logger.getLogger(
-                        WolfSSLImplementSSLSession.class.getName()).log(
-                            Level.SEVERE, null, ex);
-                return null;
+                return peerCertificatesOrThrow(ex);
             }
 
             /* if no peer cert, throw SSLPeerUnverifiedException */
@@ -390,6 +388,19 @@ public class WolfSSLImplementSSLSession implements SSLSession {
 
         peerCertificates = certs.clone();
         return certs;
+    }
+
+    /* the certificates kept from an earlier read, or the exception a
+     * caller expects when there are none */
+    private Certificate[] peerCertificatesOrThrow(Exception cause)
+            throws SSLPeerUnverifiedException {
+        if (peerCertificates != null) {
+            return peerCertificates.clone();
+        }
+        SSLPeerUnverifiedException e = new SSLPeerUnverifiedException(
+            "peer certificates not available: " + cause.getMessage());
+        e.initCause(cause);
+        throw e;
     }
 
     @Override
