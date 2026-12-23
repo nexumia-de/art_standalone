@@ -22,9 +22,10 @@ from `phosh` by [nexumia-de/aports](https://github.com/nexumia-de/aports).
 
 ## From fix to phone
 
-1. Pull request into `phosh`, merged by the owner.
+1. Pull request into `phosh`; the firm (GitHub account `identical7`)
+   reviews and merges it.
 2. aports' daily update check (03:41 UTC) or `scripts/update.sh art_standalone`
-   opens a pull request that pins the new commit; the owner merges it.
+   opens a pull request that pins the new commit; the firm merges it.
 3. aports publishes; on the phone `sudo apk upgrade`.
 
 ## Rules
