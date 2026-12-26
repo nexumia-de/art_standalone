@@ -174,8 +174,14 @@ public class WolfSSLParametersHelper
          *     get/setWantClientAuth()
          */
 
-        out.setCipherSuites(in.getCipherSuites());
-        out.setProtocols(in.getProtocols());
+        /* null means "not set": the enabled ones stay, see
+         * SSLSocket.setSSLParameters() */
+        if (in.getCipherSuites() != null) {
+            out.setCipherSuites(in.getCipherSuites());
+        }
+        if (in.getProtocols() != null) {
+            out.setProtocols(in.getProtocols());
+        }
         out.setNeedClientAuth(in.getNeedClientAuth());
         if (!out.getNeedClientAuth()) {
             out.setWantClientAuth(in.getWantClientAuth());
