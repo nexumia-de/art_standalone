@@ -217,7 +217,10 @@ static bool Interrupted(int term_signal) {
 
 std::unique_ptr<OatFile> OatFileAssistant::GetBestOatFile(const ClassLoaderContext* context) {
   // framework-res.apk contains no dex files.
-  bool is_framework_res = dex_location_.compare(dex_location_.size() - (sizeof("framework-res.apk")-1), sizeof("framework-res.apk")-1, "framework-res.apk") == 0;
+  // An app may ask for any path, also one shorter than this name (DB Navigator: "/home/user").
+  static constexpr size_t kFrameworkResLength = sizeof("framework-res.apk") - 1;
+  bool is_framework_res = dex_location_.size() >= kFrameworkResLength &&
+      dex_location_.compare(dex_location_.size() - kFrameworkResLength, kFrameworkResLength, "framework-res.apk") == 0;
   // Without classes*.dex (resource splits, jars whose dex was stripped after precompiling)
   // dex2oat only fails with "No dex files"; it is started for nothing at every app start.
   const std::vector<uint32_t>* checksums = GetRequiredDexChecksums();
