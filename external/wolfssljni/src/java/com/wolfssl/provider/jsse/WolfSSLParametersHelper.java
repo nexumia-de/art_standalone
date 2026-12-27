@@ -134,6 +134,12 @@ public class WolfSSLParametersHelper
             }
         }
 
+        /* ALPN: WolfSSLJDK8Helper is not part of this build, and libcore's
+         * SSLParameters has the methods */
+        if (in.getApplicationProtocols() != null) {
+            ret.setApplicationProtocols(in.getApplicationProtocols());
+        }
+
         /* The following SSLParameters features are not yet supported
          * by wolfJSSE (see Android API 23 note above). They are supported
          * with newer versions of SSLParameters, but will need to be added
@@ -213,6 +219,9 @@ public class WolfSSLParametersHelper
                 /* ignore, class not found */
             }
         }
+
+        /* ALPN, see decoupleParams() */
+        out.setApplicationProtocols(in.getApplicationProtocols());
 
         /* The following SSLParameters features are not yet supported
          * by wolfJSSE (see Android API 23 note above). They are supported
