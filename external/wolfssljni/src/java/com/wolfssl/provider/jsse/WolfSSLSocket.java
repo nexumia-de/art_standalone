@@ -1028,6 +1028,32 @@ public class WolfSSLSocket extends SSLSocket {
     }
 
     /**
+     * Return the ALPN protocol negotiated for this connection.
+     *
+     * @return protocol name, an empty string if none was negotiated, or
+     *         null if the handshake has not finished
+     */
+    @Override
+    synchronized public String getApplicationProtocol() {
+        if (this.handshakeComplete == false) {
+            return null;
+        }
+        String proto = EngineHelper.getAlpnSelectedProtocolString();
+        return (proto != null) ? proto : "";
+    }
+
+    /**
+     * Return the ALPN protocol negotiated by the handshake in progress.
+     *
+     * @return protocol name, an empty string if none was negotiated, or
+     *         null if it has not been determined yet
+     */
+    @Override
+    synchronized public String getHandshakeApplicationProtocol() {
+        return EngineHelper.getAlpnSelectedProtocolString();
+    }
+
+    /**
      * Returns the SSLSession in use by this SSLSocket.
      *
      * @return SSLSession object, otherwise null if not handshaking or

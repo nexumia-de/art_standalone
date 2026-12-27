@@ -28,6 +28,8 @@ package javax.net.ssl;
 
 import java.io.IOException;
 import java.net.*;
+import java.util.List;
+import java.util.function.BiFunction;
 
 
 /**
@@ -1405,5 +1407,60 @@ public abstract class SSLSocket extends Socket
     @Override
     public String toString() {
         return "SSL" + super.toString();
+    }
+
+    /**
+     * Returns the most recent application protocol value negotiated for
+     * this connection (ALPN, RFC 7301): null if it has not yet been
+     * determined, an empty string if no protocol is used.
+     *
+     * @return the protocol name, an empty string or null
+     * @throws UnsupportedOperationException if the implementation does
+     *         not support this operation
+     * @since 9
+     */
+    public String getApplicationProtocol() {
+        throw new UnsupportedOperationException();
+    }
+
+    /**
+     * Returns the application protocol value negotiated on a SSL/TLS
+     * handshake currently in progress.
+     *
+     * @return the protocol name, an empty string or null
+     * @throws UnsupportedOperationException if the implementation does
+     *         not support this operation
+     * @since 9
+     */
+    public String getHandshakeApplicationProtocol() {
+        throw new UnsupportedOperationException();
+    }
+
+    /**
+     * Registers a callback function that selects an application protocol
+     * value for a SSL/TLS handshake.
+     *
+     * @param selector the callback function, or null to de-register
+     * @throws UnsupportedOperationException if the implementation does
+     *         not support this operation
+     * @since 9
+     */
+    public void setHandshakeApplicationProtocolSelector(
+            BiFunction<SSLSocket, List<String>, String> selector) {
+        throw new UnsupportedOperationException();
+    }
+
+    /**
+     * Retrieves the callback function that selects an application protocol
+     * value during a SSL/TLS handshake.
+     *
+     * @return the callback function, or null if none has been set
+     * @throws UnsupportedOperationException if the implementation does
+     *         not support this operation
+     * @since 9
+     */
+    public BiFunction<SSLSocket, List<String>, String>
+            getHandshakeApplicationProtocolSelector() {
+        throw new UnsupportedOperationException();
     }
 }
