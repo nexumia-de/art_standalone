@@ -32,7 +32,9 @@ jobs:
       - name: Mirror upstream master
         run: |
           new=$(git ls-remote "$UPSTREAM" refs/heads/master | cut -f1)
-          old=$(gh api "repos/$REPO/commits/master" --jq .sha)
+          # master is missing when GitHub deleted it as the head branch of a
+          # merged pull request: the push below creates it again.
+          old=$(git ls-remote "https://github.com/$REPO.git" refs/heads/master | cut -f1)
           echo "upstream $new, fork $old"
           [ -n "$new" ] || { echo "upstream master not found" >&2; exit 1; }
           [ "$new" != "$old" ] || exit 0
