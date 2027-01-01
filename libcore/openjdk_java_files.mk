@@ -1384,6 +1384,8 @@ openjdk_java_files := \
     ojluni/src/main/java/java/beans/ChangeListenerMap.java \
     ojluni/src/main/java/java/time/zone/IcuZoneRulesProvider.java \
     ojluni/src/main/java/java/time/zone/ZoneRulesProvider.java \
+    ojluni/src/main/java/java/util/ImmutableCollections.java \
+    ojluni/src/main/java/java/util/KeyValueHolder.java \
     ojluni/src/main/java/java/util/JapaneseImperialCalendar.java \
     ojluni/src/main/java/sun/misc/FDBigInteger.java \
     ojluni/src/main/java/sun/misc/FloatingDecimal.java \
@@ -1391,6 +1393,8 @@ openjdk_java_files := \
     ojluni/src/main/java/jdk/net/NetworkPermission.java \
     ojluni/src/main/java/jdk/net/SocketFlow.java \
     ojluni/src/main/java/jdk/net/Sockets.java \
+    ojluni/src/main/java/jdk/internal/vm/annotation/Stable.java \
+    ojluni/src/main/java/jdk/internal/util/Preconditions.java \
     ojluni/src/main/java/sun/invoke/util/BytecodeDescriptor.java \
     ojluni/src/main/java/sun/invoke/util/Wrapper.java \
     ojluni/src/main/java/sun/invoke/util/VerifyAccess.java \
