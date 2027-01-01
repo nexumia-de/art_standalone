@@ -740,6 +740,52 @@ public abstract class CharBuffer
         return offset;
     }
 
+    // BEGIN Android-added: covariant overloads of *Buffer methods that return this.
+    // AOSP annotates overloads with @CovariantReturnType, from which d8 makes these
+    // methods. dx does not know the annotation.
+    @Override
+    public CharBuffer position(int newPosition) {
+        super.position(newPosition);
+        return this;
+    }
+
+    @Override
+    public CharBuffer limit(int newLimit) {
+        super.limit(newLimit);
+        return this;
+    }
+
+    @Override
+    public CharBuffer mark() {
+        super.mark();
+        return this;
+    }
+
+    @Override
+    public CharBuffer reset() {
+        super.reset();
+        return this;
+    }
+
+    @Override
+    public CharBuffer clear() {
+        super.clear();
+        return this;
+    }
+
+    @Override
+    public CharBuffer flip() {
+        super.flip();
+        return this;
+    }
+
+    @Override
+    public CharBuffer rewind() {
+        super.rewind();
+        return this;
+    }
+    // END Android-added: covariant overloads of *Buffer methods that return this.
+
     /**
      * Compacts this buffer&nbsp;&nbsp;<i>(optional operation)</i>.
      *

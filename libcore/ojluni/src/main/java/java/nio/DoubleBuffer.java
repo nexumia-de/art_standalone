@@ -537,6 +537,52 @@ public abstract class DoubleBuffer
         return offset;
     }
 
+    // BEGIN Android-added: covariant overloads of *Buffer methods that return this.
+    // AOSP annotates overloads with @CovariantReturnType, from which d8 makes these
+    // methods. dx does not know the annotation.
+    @Override
+    public DoubleBuffer position(int newPosition) {
+        super.position(newPosition);
+        return this;
+    }
+
+    @Override
+    public DoubleBuffer limit(int newLimit) {
+        super.limit(newLimit);
+        return this;
+    }
+
+    @Override
+    public DoubleBuffer mark() {
+        super.mark();
+        return this;
+    }
+
+    @Override
+    public DoubleBuffer reset() {
+        super.reset();
+        return this;
+    }
+
+    @Override
+    public DoubleBuffer clear() {
+        super.clear();
+        return this;
+    }
+
+    @Override
+    public DoubleBuffer flip() {
+        super.flip();
+        return this;
+    }
+
+    @Override
+    public DoubleBuffer rewind() {
+        super.rewind();
+        return this;
+    }
+    // END Android-added: covariant overloads of *Buffer methods that return this.
+
     /**
      * Compacts this buffer&nbsp;&nbsp;<i>(optional operation)</i>.
      *
