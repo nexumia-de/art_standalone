@@ -538,6 +538,52 @@ public abstract class LongBuffer
         return offset;
     }
 
+    // BEGIN Android-added: covariant overloads of *Buffer methods that return this.
+    // AOSP annotates overloads with @CovariantReturnType, from which d8 makes these
+    // methods. dx does not know the annotation.
+    @Override
+    public LongBuffer position(int newPosition) {
+        super.position(newPosition);
+        return this;
+    }
+
+    @Override
+    public LongBuffer limit(int newLimit) {
+        super.limit(newLimit);
+        return this;
+    }
+
+    @Override
+    public LongBuffer mark() {
+        super.mark();
+        return this;
+    }
+
+    @Override
+    public LongBuffer reset() {
+        super.reset();
+        return this;
+    }
+
+    @Override
+    public LongBuffer clear() {
+        super.clear();
+        return this;
+    }
+
+    @Override
+    public LongBuffer flip() {
+        super.flip();
+        return this;
+    }
+
+    @Override
+    public LongBuffer rewind() {
+        super.rewind();
+        return this;
+    }
+    // END Android-added: covariant overloads of *Buffer methods that return this.
+
     /**
      * Compacts this buffer&nbsp;&nbsp;<i>(optional operation)</i>.
      *

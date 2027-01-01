@@ -539,6 +539,52 @@ public abstract class ShortBuffer
         return offset;
     }
 
+    // BEGIN Android-added: covariant overloads of *Buffer methods that return this.
+    // AOSP annotates overloads with @CovariantReturnType, from which d8 makes these
+    // methods. dx does not know the annotation.
+    @Override
+    public ShortBuffer position(int newPosition) {
+        super.position(newPosition);
+        return this;
+    }
+
+    @Override
+    public ShortBuffer limit(int newLimit) {
+        super.limit(newLimit);
+        return this;
+    }
+
+    @Override
+    public ShortBuffer mark() {
+        super.mark();
+        return this;
+    }
+
+    @Override
+    public ShortBuffer reset() {
+        super.reset();
+        return this;
+    }
+
+    @Override
+    public ShortBuffer clear() {
+        super.clear();
+        return this;
+    }
+
+    @Override
+    public ShortBuffer flip() {
+        super.flip();
+        return this;
+    }
+
+    @Override
+    public ShortBuffer rewind() {
+        super.rewind();
+        return this;
+    }
+    // END Android-added: covariant overloads of *Buffer methods that return this.
+
     /**
      * Compacts this buffer&nbsp;&nbsp;<i>(optional operation)</i>.
      *
